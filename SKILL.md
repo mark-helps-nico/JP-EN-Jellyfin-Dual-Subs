@@ -99,7 +99,7 @@ reference during a long silence are never right: check those first.
 ## 6. Text cleanup preferences
 
 - Trailing `➡` (continuation marker, "this sentence continues into the next cue"): strip it. It is in the source, it is not a Jellyfin bug, and removing it loses no words.
-- `＜` `＞` (single angle brackets, used for narration/monologue): replace with `《` `》` (double angle brackets). Double angle brackets read more clearly than single ones for narration.
+- `＜` `＞` (single angle brackets, used for narration/monologue): replace with `《` `》` (double angle brackets). Single `＜` looks like the kana `く`, so the double brackets read more clearly for narration.
 - Keep `《` `》` as-is.
 - Apply the same cleanup to every episode in a show, so the set is consistent. Keep the uncleaned source files locally as reference.
 
