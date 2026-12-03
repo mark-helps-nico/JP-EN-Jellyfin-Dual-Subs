@@ -4,7 +4,7 @@
 Usage:
     python3 align_pair.py <ja.srt> <en.srt> <out-ja.srt> <out-en.srt> [--threshold 0.5]
 
-Method (tested on Jujutsu Kaisen S1E02, user-approved Dec 2026):
+Method:
 - Match cues across the two files by start time, greedily by smallest
   absolute difference, each cue used at most once.
 - For each matched pair whose starts are within `threshold` seconds
@@ -22,9 +22,7 @@ Method (tested on Jujutsu Kaisen S1E02, user-approved Dec 2026):
   and set both ends to the LATER end, so neither line is cut short and
   both vanish together. If the later end would run past the next cue
   in the same file, clamp the extension to that next cue's start
-  instead (extend as far as possible without overlapping). Added Dec
-  2026 after E03 showed the top line dropping alone when the bottom
-  line ended first.
+  instead (extend as far as possible without overlapping).
 - Top-end trim (--trim-b-ends): a bottom-track cue that starts with a
   different line count than the previous bottom cue changes the height
   of the whole subtitle block, so the top line jumps — and if that
@@ -34,12 +32,12 @@ Method (tested on Jujutsu Kaisen S1E02, user-approved Dec 2026):
   start, cut the top cue's end back to that bottom cue's start, so the
   old pair vanishes together and the new bottom cue starts alone.
   Only ever applied when the top cue still keeps at least 1.0s of
-  display time (the top cues in the E03 spots were 1.7–3.3s long, the
+  display time (in one test run the top cues were 1.7–3.3s long, the
   cuts 0.04–0.25s). This deliberately shortens a cue — the one
   exception to the extend-only rule — because a line that has been up
   for seconds loses nothing readable in its last fraction of a second,
   while delaying the bottom cue's start instead would make a line
-  appear late, and starts matter more than ends. On E03: 4 top ends
+  appear late, and starts matter more than ends. In one test run: 4 top ends
   trimmed. The mirror case (bottom cue starting just after the top
   cue ends) needs no fix: the bottom line does not move when the top
   one disappears.
@@ -52,7 +50,7 @@ Method (tested on Jujutsu Kaisen S1E02, user-approved Dec 2026):
   (default 0.5s) are bridged, and only when file B has a cue active
   across the whole gap — gaps with nothing above them are left alone,
   and the top track is never bridged (its gaps cannot move the bottom
-  line). Tested on Jujutsu Kaisen S1E02: 137 gaps bridged, median gap
+  line). In one test run: 137 gaps bridged, median gap
   0.125s.
 - Validates the outputs (ordered, start < end) and reports counts.
 
