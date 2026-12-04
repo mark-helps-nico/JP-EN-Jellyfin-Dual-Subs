@@ -52,6 +52,19 @@ Method:
   and the top track is never bridged (its gaps cannot move the bottom
   line). In one test run: 137 gaps bridged, median gap
   0.125s.
+- Silence close (--close-silent SECONDS): for start-matched pairs whose
+  ends still differ by more than the threshold (end alignment left them
+  alone), close them together when both tracks are quiet for at least
+  SECONDS after the later end — no cue starts in either file in that
+  window. The quiet ahead means there is nothing nearby to mismatch
+  with, so the pair is the last thing before a pause. Extend the
+  earlier end to the later end, clamped to that cue's next cue start
+  as in end alignment. No gap cap: a large gap usually means the early
+  track already moved on to its next line, and the clamp stops the
+  extension there, so the rule is self-limiting. In one test run on a
+  real episode: 37 pairs passed the quiet test, 8 actually extended,
+  max 0.79s. (Experimental — added Dec 3, 2026; earlier episodes were
+  aligned without it and are not backfilled until the rule settles.)
 - Validates the outputs (ordered, start < end) and reports counts.
 
 Both files are written as UTF-8 with a BOM.
@@ -114,6 +127,12 @@ def main():
     ap.add_argument('--bridge-threshold', type=float, default=None,
                     help='max gap to bridge (seconds); defaults to '
                          '--threshold')
+    ap.add_argument('--close-silent', type=float, default=None,
+                    metavar='SECONDS',
+                    help='close start-matched pairs whose ends differ '
+                         'by more than --threshold when both tracks are '
+                         'quiet for at least SECONDS after the later end '
+                         '(see module docstring)')
     args = ap.parse_args()
 
     a = parse_srt(args.file_a)
@@ -206,6 +225,43 @@ def main():
             end_part += 1
     print(f'end pairs within {args.threshold}s: {len(chosen_ends)}, '
           f'fully aligned: {end_full}, clamped to next cue: {end_part}')
+
+    # Optional silence close: for start-matched pairs whose ends still
+    # differ by more than the threshold (end alignment left them
+    # alone), close them together when both tracks are quiet for at
+    # least `close_silent` seconds after the later end — no cue starts
+    # in either file in that window. The quiet ahead means there is
+    # nothing nearby to mismatch with, so the pair is the last thing
+    # before a pause. Extend the earlier end to the later end, clamped
+    # to that cue's next cue start as in end alignment. No gap cap: a
+    # large gap usually means the early track already moved on, and the
+    # clamp stops the extension at its next cue.
+    if args.close_silent is not None:
+        all_starts = sorted([c[0] for c in a2] + [c[0] for c in b2])
+        closed = []
+        for i, k in chosen:
+            if abs(a2[i][1] - b2[k][1]) <= args.threshold:
+                continue
+            late = max(a2[i][1], b2[k][1])
+            j = bisect.bisect_right(all_starts, late)
+            quiet = (all_starts[j] - late if j < len(all_starts)
+                     else float('inf'))
+            if quiet < args.close_silent:
+                continue
+            for arr, idx in ((a2, i), (b2, k)):
+                if arr[idx][1] < late:
+                    nxt = arr[idx + 1][0] if idx + 1 < len(arr) else None
+                    new_end = late if nxt is None else min(late, nxt)
+                    if new_end > arr[idx][1]:
+                        closed.append(new_end - arr[idx][1])
+                        arr[idx][1] = new_end
+        if closed:
+            closed.sort()
+            print(f'closed {len(closed)} pairs with >= '
+                  f'{args.close_silent}s quiet ahead, max '
+                  f'{closed[-1]:.3f}s')
+        else:
+            print('closed 0 pairs with quiet ahead')
 
     # Optional top-end trim: a file A cue that starts with a different
     # line count than the previous A cue changes the block height, so
