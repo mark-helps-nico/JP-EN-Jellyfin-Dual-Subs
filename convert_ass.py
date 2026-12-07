@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Convert embedded ASS (stream 4, Full Subtitles) to SRT per subtitle-sync skill sec 5.
-Usage: python3 convert_ass.py <in.ass> <out.srt>
+Usage: python3 convert_ass.py <in.ass> <out.srt> [--keep-signs]
 - Keeps Default/OP1/ED1/OP2/ED2/Alt/Cursed; excludes Signs/Eyecatch.
+- --keep-signs: also keep the Signs style (sign translations). Off by
+  default: sign lines are repeated per frame as the sign moves across
+  the screen, so keeping them floods the SRT with hundreds of tiny
+  cues and they have no on-screen position in SRT. In ASS they render
+  at the sign's position, which is the right format for them.
 - Drops karaoke-effect cues: checks RAW Dialogue line for \\p before stripping tags.
 - Drops dot-sweep / dot-only / drawing-move / numeric-soup cues.
 - Joins same-time letter stacks (identical start+end) in screen order BEFORE deduping.
@@ -14,7 +19,7 @@ Usage: python3 convert_ass.py <in.ass> <out.srt>
 - Strips trailing arrow, replaces single angle brackets with double.
 - Sorts by start, renumbers, writes UTF-8 with BOM.
 """
-import re, sys
+import re, sys, argparse
 
 KEEP = {"Default", "OP1", "ED1", "OP2", "ED2", "ED2_full", "Insert2", "Alt", "Cursed"}
 SONG = {"OP1", "OP2", "ED1", "ED2", "ED2_full", "Insert2"}
@@ -124,7 +129,14 @@ def join_letter_clusters(cues):
     return out, n_clusters, n_letters
 
 def main():
-    inp, outp = sys.argv[1], sys.argv[2]
+    ap = argparse.ArgumentParser()
+    ap.add_argument("inp")
+    ap.add_argument("outp")
+    ap.add_argument("--keep-signs", action="store_true",
+                    help="also keep the Signs style (sign translations); off by default")
+    args = ap.parse_args()
+    inp, outp = args.inp, args.outp
+    keep = KEEP | ({"Signs"} if args.keep_signs else set())
     cues = []  # (start, end, text, pos_x, order, style)
     dropped_p = dropped_dot = dropped_garbage = 0
     with open(inp, encoding="utf-8-sig", errors="replace") as f:
@@ -137,7 +149,7 @@ def main():
             if len(parts) < 10:
                 continue
             start, end, style, raw_text = ass_time(parts[1].strip()), ass_time(parts[2].strip()), parts[3].strip(), parts[9]
-            if style not in KEEP:
+            if style not in keep:
                 continue
             # raw \p check BEFORE stripping tags
             if re.search(r"\\p\d", raw_text):

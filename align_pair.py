@@ -12,8 +12,12 @@ Method:
 - If moving a start earlier would overlap the previous cue in the same
   file, trim that previous cue's end to the new start instead of
   skipping the pair — unless the trim would leave the previous cue
-  shorter than 0.1s (e.g. two overlapping lines sharing a start time),
-  in which case the pair is skipped entirely so no cue is destroyed.
+  shorter than 1.0s, in which case the pair is skipped entirely.
+  1.0s is a readability floor, not just a non-zero guard: a lower
+  floor lets the trim cut a long overlapping line down to a
+  fraction of a second (JJK S1E09: a 5.5s line was cut to 0.38s
+  and became invisible), so the pair is skipped and the starts
+  stay up to 0.5s apart instead.
 - Pairs further apart than the threshold are left alone. The guiding
   rule throughout is to only ever extend a cue, never shrink one:
   starts move to the earlier time, ends to the later time.
@@ -160,10 +164,14 @@ def main():
 
     # Apply: both starts to the earlier; trim the previous cue's end
     # in the same file if the earlier start would overlap it.
-    # Never destroy a cue: if trimming would leave the previous cue
-    # shorter than MIN_DUR (e.g. two overlapping lines that share a
-    # start time), skip the pair entirely instead.
-    MIN_DUR = 0.1
+    # Never gut a cue: if trimming would leave the previous cue
+    # shorter than MIN_DUR, skip the pair entirely instead. MIN_DUR
+    # is a readability floor (1.0s), not just a non-zero guard: a
+    # 0.1s floor still lets the trim cut a long overlapping line
+    # down to a fraction of a second (JJK S1E09: the "button" line
+    # was cut from 5.5s to 0.38s and became invisible), so the
+    # pair is skipped and the starts stay up to 0.5s apart instead.
+    MIN_DUR = 1.0
     a2 = [list(c) for c in a]
     b2 = [list(c) for c in b]
     trims = []
